@@ -40,4 +40,6 @@ public interface Graph<T> {
 
     // Flag to evaluate if the graph is directed or undirected, must be implemented in GraphList & GraphMatrix 
     boolean isDirected();
+
+    public String toString();
 }
