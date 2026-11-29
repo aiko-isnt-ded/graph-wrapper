@@ -1,10 +1,16 @@
 package models;
 
+import exceptions.NodeException;
+import exceptions.RelationshipException;
+
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /*
-We're using HashMaps because it allows us to search based on KEYS
+We're using LinkedHashMap because it allows us to search based on KEYS and order matters
 In this case, our keys are the nodes 
 */
 
@@ -20,8 +26,8 @@ public class GraphList<T> implements Graph<T> {
      The other Map<T, Double> are the destination nodes and relationship weights :) 
      Thus, GraphList is a nested Map
     */
-    private Map<T, Map<T, Double>> relationshipsByNode;        
-    private boolean directed;
+    private final Map<T, Map<T, Double>> relationshipsByNode;        
+    private final boolean directed;
 
     // ====================
     // Constructors
@@ -31,7 +37,16 @@ public class GraphList<T> implements Graph<T> {
     // Also, creates the nested relationships Map
     public GraphList(boolean directed) {
         this.directed = directed;
-        this.relationshipsByNode = new HashMap<>();
+        this.relationshipsByNode = new LinkedHashMap<>();
+    }
+
+    // ====================
+    // Graph info
+    // ====================
+
+    @Override
+    public boolean isDirected() {
+        return directed;
     }
 
     // ====================
@@ -40,18 +55,23 @@ public class GraphList<T> implements Graph<T> {
     
     @Override 
     public void addNode(T node) {
+        // null is not a valid node
+        if (node == null) {
+            throw NodeException.nullNode();
+        }
+
         // No duplicate nodes
-        if (relationshipsByNode.containsKey(node)) {
+        if (existsNode(node)) {
             return;
         }
         // Create the new node and an empty relationships Map
-        relationshipsByNode.put(node, new HashMap<>());
+        relationshipsByNode.put(node, new LinkedHashMap<>());
     }
 
     @Override 
     public void removeNode(T node) {
         // If node doesn't exist, simply return
-        if (!relationshipsByNode.containsKey(node)) {
+        if (!existsNode(node)) {
             return;
         }
 
@@ -64,20 +84,57 @@ public class GraphList<T> implements Graph<T> {
         }
     }
 
+    // ====================
+    // Node queries
+    // ====================
+
+    @Override
+    public boolean existsNode(T node) {
+        return relationshipsByNode.containsKey(node);
+    }
+
+    @Override
+    public Set<T> getNodes() {
+        // return copy og the graph 
+        return new LinkedHashSet<>(relationshipsByNode.keySet());
+    }
+
+    @Override
+    public Set<T> getTargets(T node) {
+        requireNode(node);
+        // The keys are the nodes it points to
+        return new LinkedHashSet<>(relationshipsByNode.get(node).keySet());
+    }
+
+    @Override
+    public Set<T> getOrigins(T node) {
+        requireNode(node);
+
+        // who one node points also points to it?
+        if (!directed) {
+            return getTargets(node);
+        }
+
+        // Look for all the connections
+        Set<T> origins = new LinkedHashSet<>();
+        for (Map.Entry<T, Map<T, Double>> entry : relationshipsByNode.entrySet()) {
+            if (entry.getValue().containsKey(node)) {
+                origins.add(entry.getKey());
+            }
+        }
+        return origins;
+    }
+
 
     // ====================
     // Relationships CRUD
     // ====================
 
-    // Directed/Undirected flag
-    @Override 
-    public boolean isDirected() {
-        return directed;
-    }
-
     // Gets the nested relationships Map and creates node-weight pairs
     @Override 
     public void addRelationship(T origin, T dest, double w) {
+        requireValidWeight(origin, dest, w);
+
         // Create the nodes in case they don't exist
         addNode(origin);
         addNode(dest);
@@ -95,7 +152,7 @@ public class GraphList<T> implements Graph<T> {
     @Override 
     public void removeRelationship(T origin, T dest) {
         // If nodes doesn't exist, simply return
-        if (!relationshipsByNode.containsKey(origin) || !relationshipsByNode.containsKey(dest)) {
+        if (!existsNode(origin) || !existsNode(dest)) {
             return;
         }
 
@@ -108,17 +165,25 @@ public class GraphList<T> implements Graph<T> {
         }
     }
 
-    private boolean hasRelationship(T origin, T dest) {
-        return relationshipsByNode.containsKey(origin) &&
+    // ====================
+    // Relationship queries
+    // ====================
+
+    @Override
+    public boolean existsRelationship(T origin, T dest) {
+        return existsNode(origin) &&
                relationshipsByNode.get(origin).containsKey(dest);
     }
 
+    // ====================
+    // Setters
+    // ====================
+
     @Override 
     public void setWeight(T origin, T dest, double w) {
-        // If relationship doesn't exist, return nothing
-        if (!hasRelationship(origin, dest)) {
-            return;
-        }
+        // Validations
+        requireRelationship(origin, dest);
+        requireValidWeight(origin, dest, w);
 
         relationshipsByNode.get(origin).put(dest, w);
 
@@ -127,15 +192,45 @@ public class GraphList<T> implements Graph<T> {
         }
     }
 
+    // ====================
+    // Getters
+    // ====================
+
     @Override 
     public double getWeight(T origin, T dest) {
         // If relationship doesn't exist, throw an Exception
-        if (!hasRelationship(origin, dest)) {
-            throw new IllegalArgumentException("Relationship does not exist: " + origin + " -> " + dest);
-        }
-        else return relationshipsByNode.get(origin).get(dest);
+        requireRelationship(origin, dest);
+        return relationshipsByNode.get(origin).get(dest);
     }
 
+    // ====================
+    // Validations
+    // ====================
+
+    // Throws an exception if the node doesn't exist
+    private void requireNode(T node) {
+        if (!existsNode(node)) {
+            throw NodeException.notFound(node);
+        }
+    }
+
+    // Throws an exception if the relationship doesn't exist
+    private void requireRelationship(T origin, T dest) {
+        if (!existsRelationship(origin, dest)) {
+            throw RelationshipException.notFound(origin, dest);
+        }
+    }
+
+    // Throws an exception if the weight is NaN or Infinity
+    private void requireValidWeight(T origin, T dest, double w) {
+        if (Double.isNaN(w) || Double.isInfinite(w)) {
+            throw RelationshipException.invalidWeight(origin, dest, w);
+        }
+    }
+
+    // ====================
+    // Others
+    // ====================
     @Override 
     public String toString() {
         return String.format("%s Graph: %s", directed?"Directed":"Undirected", relationshipsByNode);
