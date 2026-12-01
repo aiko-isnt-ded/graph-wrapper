@@ -54,7 +54,7 @@ public class GraphList<T> implements Graph<T> {
     
     @Override 
     public void addNode(T node) {
-        // null is not a valid node
+        // Null is not a valid node
         if (node == null) {
             throw NodeException.nullNode();
         }
@@ -232,6 +232,13 @@ public class GraphList<T> implements Graph<T> {
     // ====================
     @Override 
     public String toString() {
-        return String.format("%s Graph: %s", directed?"Directed":"Undirected", relationshipsByNode);
+        String text = (directed?"Directed":"Undirected") + " Graph: ";
+        
+        // Print one line per node
+        for (T node: relationshipsByNode.keySet()) {
+            text += "\n" + node + " -> " + relationshipsByNode.get(node);
+        }
+
+        return text;
     }
 }
