@@ -1,8 +1,8 @@
 package tests;
-
 import algorithms.*;
-import exceptions.*;
 import models.*;
+
+import java.util.List;
 
 public class GraphListTest {
     
@@ -43,5 +43,9 @@ public class GraphListTest {
 
         System.out.printf("\nAll Degree: %s", Centrality.allDegree(myGraphList));
         System.out.printf("\nDegree of Han Sooyoung: %s\n", Centrality.degree(myGraphList, "Han Sooyoung"));
+
+        // Pathing algorithms
+        System.out.printf("\nDistances from Kim Dokja: %s\n", Traversal.dijkstra(myGraphList, "Kim Dokja"));
+        Traversal.printRoute(myGraphList, "Kim Dokja", "Yoo Sangah");      
     } 
 }
