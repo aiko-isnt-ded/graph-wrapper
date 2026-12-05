@@ -2,14 +2,12 @@ package exceptions;
 
 /*
 Everything that can go wrong while READING or WRITING a CSV:
-    IO_ERROR      -> file can't be opened / written       e.g. path doesn't exist
-    MALFORMED_ROW -> a row doesn't have the right columns  e.g. "A,B" in a 3-column edge list
-    INVALID_VALUE -> a cell can't be converted             e.g. weight "abc", or parser fails on a node
+    IO_ERROR      -> file can't be opened / written           e.g. the file doesn't exist
+    MALFORMED_ROW -> a row doesn't follow the template         e.g. 4 columns instead of 6, or empty origin
+    INVALID_VALUE -> a cell can't be converted                 e.g. weight "abc"
 */
 
 public class CsvException extends GraphException {
-
-    private static final long serialVersionUID = 1L;
 
     public enum Reason {IO_ERROR, MALFORMED_ROW, INVALID_VALUE}
 

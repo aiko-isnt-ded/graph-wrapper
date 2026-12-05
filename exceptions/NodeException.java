@@ -8,8 +8,6 @@ Everything that can go wrong with a NODE:
 
 public class NodeException extends GraphException {
 
-    private static final long serialVersionUID = 1L;
-
     // ====================
     // Possible reasons
     // ====================

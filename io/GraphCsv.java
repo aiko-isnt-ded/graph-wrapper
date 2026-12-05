@@ -5,90 +5,67 @@ import models.Graph;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /*
-Save a graph to CSV, or build a graph from a CSV.
+Save a graph to a CSV file, or load a graph from one.
+Template (always these 6 columns):
 
-The CSV only has text, so when READING you tell it how to turn text into a node:
-    s -> s               (String nodes)
-    Integer::parseInt    (Integer nodes)
+    origin,origin_label,destination,destination_label,weight,type
 
-And you choose the graph type with a "factory" (a lambda that creates an empty graph):
-    Graph<String> g = GraphCsv.read(Path.of("edges.csv"), CsvFormat.EDGE_LIST,
-                                    s -> s, () -> new GraphMatrix<>(true));
+    Ana,Student,Math,Course,5.0,ENROLLED_IN
+    Ana,Student,Luis,Student,1.0,FRIENDS_WITH
+    Cafeteria,,,,,
+
+  - Each line represents one relationship: origin -> destination
+  - The labels go next to each node (empty = node without label)
+  - weight is optional (empty = 1.0), type is optional (empty = relationship without name)
+  - A line with only origin (and its label) is a node with no relationships
+
+Usage:
+    GraphCsv.write(graph, "school.csv");
+
+    Graph<String> graph = new GraphMatrix<>(true);   // or new GraphList<>(true)
+    GraphCsv.read("school.csv", graph);
 */
 
 public class GraphCsv {
+
+    public static final String HEADER = "origin,origin_label,destination,destination_label,weight,type";
 
     // ====================
     // Write
     // ====================
 
     /*
-    Every line of the file is built as a String and stored in a List, and then the whole List is saved into the file.
-
-    EDGE_LIST: each line represents one relationship
-        origin,destination,weight,type
-        Kim Dokja,Bruno,1.0,OWNS
-        Kim Dokja,Han Sooyoung,4.0,          <- no type, the last cell stays empty
-
-    ADJACENCY_MATRIX: each line represents one node (the origin), each column
-    is a destination and the cell has the weight. Empty cell = no relationship
-        ,A,B,C                               <- header: the corner is empty, then every node
-        A,,5.0,2.0                           <- A -> B (5.0), A -> C (2.0)
+    Every line of the file is built as a String inside a List, then the whole List is saved into the file.
     */
-    public static <T> void write(Graph<T> graph, Path file, CsvFormat format) {
+    public static void write(Graph<String> graph, String fileName) {
         List<String> lines = new ArrayList<>();
+        lines.add(HEADER);
 
-        if (format == CsvFormat.EDGE_LIST) {
-            lines.add("origin,destination,weight,type");
+        // One line per relationship
+        graph.forEachRelationship((origin, destination, weight) -> {
+            String type = graph.getRelationshipType(origin, destination);
+            lines.add(origin + "," + text(graph.getLabel(origin)) + ","
+                    + destination + "," + text(graph.getLabel(destination)) + ","
+                    + weight + "," + text(type));
+        });
 
-            // forEachRelationship gives us every relationship once (origin, destination, weight)
-            graph.forEachRelationship((origin, destination, weight) -> {
-                String type = graph.getRelationshipType(origin, destination);
-                lines.add(origin + "," + destination + "," + weight + "," + (type == null ? "" : type));
-            });
-        } else {
-            // Rows and columns use the same node order, so the matrix stays square
-            List<T> nodes = new ArrayList<>(graph.getNodes());
-
-            String header = "";
-            for (T node : nodes) header += "," + node;
-            lines.add(header);
-
-            for (T row : nodes) {
-                String line = row.toString();
-                for (T col : nodes) {
-                    line += "," + (graph.existsRelationship(row, col) ? graph.getWeight(row, col) : "");
-                }
-                lines.add(line);
+        // Nodes without relationships: only origin and its label
+        for (String node : graph.getNodes()) {
+            if (graph.getTargets(node).isEmpty() && graph.getOrigins(node).isEmpty()) {
+                lines.add(node + "," + text(graph.getLabel(node)) + ",,,,");
             }
         }
-        save(file, lines);
-    }
 
-    /*
-    Nodes file: each line represents one node and its label
-        node,label
-        Bruno,Animal
-        Star Stream,                         <- node without label
-
-    It exists because the relationships file has no labels,
-    and it doesn't include nodes that have no relationships.
-    */
-    public static <T> void writeNodes(Graph<T> graph, Path file) {
-        List<String> lines = new ArrayList<>();
-        lines.add("node,label");
-        for (T node : graph.getNodes()) {
-            String label = graph.getLabel(node);
-            lines.add(node + "," + (label == null ? "" : label));
+        try {
+            Files.write(Paths.get(fileName), lines);
+        } catch (IOException e) {
+            throw CsvException.io(fileName, e);
         }
-        save(file, lines);
     }
 
     // ====================
@@ -96,103 +73,44 @@ public class GraphCsv {
     // ====================
 
     /*
-    Builds a graph from a relationships file.
-    The factory creates the empty graph (List or Matrix) and the format decides how the file is read.
-    The nodes are created automatically by addRelationship.
+    Each line: create the origin, create the destination (if there is one),
+    then the relationship between them.
     */
-    public static <T> Graph<T> read(Path file, CsvFormat format, Function<String, T> parser,
-                                    Supplier<Graph<T>> factory) {
-        Graph<T> graph = factory.get();
-
-        if (format == CsvFormat.EDGE_LIST) {
-            readEdgeList(graph, file, parser);
-        } else {
-            readMatrix(graph, file, parser);
+    public static void read(String fileName, Graph<String> graph) {
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(Paths.get(fileName));
+        } catch (IOException e) {
+            throw CsvException.io(fileName, e);
         }
-        return graph;
-    }
 
-    /*
-    Same as above, plus the nodes file: it brings back the labels
-    and the nodes that have no relationships.
-    */
-    public static <T> Graph<T> read(Path edgesFile, Path nodesFile, CsvFormat format,
-                                    Function<String, T> parser, Supplier<Graph<T>> factory) {
-        Graph<T> graph = read(edgesFile, format, parser, factory);
-
-        List<String> lines = load(nodesFile);
-        for (int i = 1; i < lines.size(); i++) { // line 0 is the header
-            String[] cells = lines.get(i).split(",", -1);
-            T node = parser.apply(clean(cells[0]));
-            graph.addNode(node); // if it already exists, nothing happens
-            if (cells.length > 1 && !clean(cells[1]).isEmpty()) {
-                graph.setLabel(node, clean(cells[1]));
-            }
-        }
-        return graph;
-    }
-
-    /*
-    EDGE_LIST: each line is one relationship -> one addRelationship.
-    Weight and type are optional: no weight = 1.0, no type = relationship without name.
-    */
-    private static <T> void readEdgeList(Graph<T> graph, Path file, Function<String, T> parser) {
-        List<String> lines = load(file);
         for (int i = 1; i < lines.size(); i++) { // line 0 is the header
             if (lines.get(i).trim().isEmpty()) continue;
 
-            // "Kim Dokja,Bruno,1.0,OWNS" -> ["Kim Dokja", "Bruno", "1.0", "OWNS"]
+            // Template -> 6 cells
             String[] cells = lines.get(i).split(",", -1); // -1 keeps empty cells at the end
-            if (cells.length < 2) throw CsvException.malformed(i + 1, "needs at least origin,destination");
-
-            T origin = parser.apply(clean(cells[0]));
-            T destination = parser.apply(clean(cells[1]));
-
-            double weight = 1.0;
-            if (cells.length > 2 && !clean(cells[2]).isEmpty()) {
-                weight = toNumber(cells[2], i + 1); // i + 1 = line number as you see it in the file
-            }
-            graph.addRelationship(origin, destination, weight);
-
-            if (cells.length > 3 && !clean(cells[3]).isEmpty()) {
-                graph.setRelationshipType(origin, destination, clean(cells[3]));
-            }
-        }
-    }
-
-    /*
-    ADJACENCY_MATRIX: the header says which node is in each column,
-    and each line is one origin node. Every cell with a number is one relationship
-    origin -> node of that column.
-    */
-    private static <T> void readMatrix(Graph<T> graph, Path file, Function<String, T> parser) {
-        List<String> lines = load(file);
-
-        // Header ",A,B,C": column 0 is the empty corner, the rest are the nodes
-        String[] header = lines.get(0).split(",", -1);
-        List<T> columns = new ArrayList<>();
-        for (int c = 1; c < header.length; c++) {
-            T node = parser.apply(clean(header[c]));
-            columns.add(node);
-            graph.addNode(node);
-        }
-
-        for (int i = 1; i < lines.size(); i++) {
-            if (lines.get(i).trim().isEmpty()) continue;
-            String[] cells = lines.get(i).split(",", -1);
-
-            // Every line must have the same number of columns as the header
-            if (cells.length != header.length) {
-                throw CsvException.malformed(i + 1, "expected " + header.length + " columns");
+            if (cells.length != 6) {
+                throw CsvException.malformed(i + 1, "expected 6 columns but got " + cells.length);
             }
 
-            T origin = parser.apply(clean(cells[0]));
-            for (int c = 1; c < cells.length; c++) {
-                if (!clean(cells[c]).isEmpty()) {
-                    // cell c is column c - 1 of the list, because column 0 has the origin's name
-                    graph.addRelationship(origin, columns.get(c - 1), toNumber(cells[c], i + 1));
-                }
-            }
+            String origin = clean(cells[0]);
+            String originLabel = clean(cells[1]);
+            String destination = clean(cells[2]);
+            String destinationLabel = clean(cells[3]);
+            String weight = clean(cells[4]);
+            String type = clean(cells[5]);
+
+            if (origin.isEmpty()) throw CsvException.malformed(i + 1, "origin can't be empty");
+            addNode(graph, origin, originLabel);
+
+            // Only origin -> it was a node without relationships
+            if (destination.isEmpty()) continue;
+            addNode(graph, destination, destinationLabel);
+
+            // i + 1 = line number as you see it in the file
+            double w = weight.isEmpty() ? 1.0 : toNumber(weight, i + 1);
+            graph.addRelationship(origin, destination, w);
+            if (!type.isEmpty()) graph.setRelationshipType(origin, destination, type);
         }
     }
 
@@ -200,7 +118,18 @@ public class GraphCsv {
     // Helpers
     // ====================
 
-    // A cell without the spaces and the quotes around it: "\"Kim Dokja\"" -> "Kim Dokja"
+    // Creates the node and sets label
+    private static void addNode(Graph<String> graph, String node, String label) {
+        graph.addNode(node);
+        if (!label.isEmpty()) graph.setLabel(node, label);
+    }
+
+    // null -> "" so empty values become empty cells instead of the word "null"
+    private static String text(String value) {
+        return value == null ? "" : value;
+    }
+
+    // A cell without spaces and without the quotes around it: "\"Ana\"" -> "Ana"
     private static String clean(String cell) {
         String text = cell.trim();
         if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
@@ -209,31 +138,12 @@ public class GraphCsv {
         return text;
     }
 
-    // Text -> number. If it isn't a number ("abc"), the error says in which line it was
+    // "5.0" -> 5.0. If it isn't a number ("abc"), the error says in which line it was
     private static double toNumber(String text, int lineNumber) {
         try {
-            return Double.parseDouble(clean(text));
+            return Double.parseDouble(text);
         } catch (NumberFormatException e) {
             throw CsvException.invalidValue(lineNumber, text, e);
-        }
-    }
-
-    // The whole file as a List, one String per line
-    private static List<String> load(Path file) {
-        try {
-            return Files.readAllLines(file);
-        } catch (IOException e) {
-            // IOException forces try/catch everywhere, so it's turned into our own exception
-            throw CsvException.io(file, e);
-        }
-    }
-
-    // Writes the List into the file, one String per line (creates or overwrites it)
-    private static void save(Path file, List<String> lines) {
-        try {
-            Files.write(file, lines);
-        } catch (IOException e) {
-            throw CsvException.io(file, e);
         }
     }
 }
