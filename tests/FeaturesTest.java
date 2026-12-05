@@ -5,7 +5,6 @@ import algorithms.CentralityMetric;
 import algorithms.Direction;
 import algorithms.Weighting;
 import exceptions.GraphException;
-import io.CsvFormat;
 import io.GraphCsv;
 import models.Graph;
 import models.GraphList;
@@ -98,42 +97,37 @@ public class FeaturesTest {
         SchemaVisualizer.saveImage(schema, "output/schema.png");
         System.out.println("-> output/schema.png");
 
-        // ====== CSV (List -> CSV -> Matrix) ======
+        // ====== CSV (List -> file -> Matrix) ======
         System.out.println("\n====== CSV ======");
-        GraphCsv.write(school, out.resolve("edges.csv"), CsvFormat.EDGE_LIST);
-        GraphCsv.write(school, out.resolve("matrix.csv"), CsvFormat.ADJACENCY_MATRIX);
-        GraphCsv.writeNodes(school, out.resolve("nodes.csv"));
-        System.out.println("-> output/edges.csv, output/matrix.csv, output/nodes.csv");
+        GraphCsv.write(school, "output/school.csv");
+        System.out.println("-> output/school.csv");
 
-        // Same files, read back as a MATRIX (the lambda chooses the implementation)
-        Graph<String> asMatrix = GraphCsv.read(out.resolve("edges.csv"), out.resolve("nodes.csv"),
-                CsvFormat.EDGE_LIST, s -> s, () -> new GraphMatrix<>(true));
-        Graph<String> fromMatrixCsv = GraphCsv.read(out.resolve("matrix.csv"), CsvFormat.ADJACENCY_MATRIX,
-                s -> s, () -> new GraphList<>(true));
+        // Read the same file into a MATRIX (you choose the representation when creating the graph)
+        Graph<String> asMatrix = new GraphMatrix<>(true);
+        GraphCsv.read("output/school.csv", asMatrix);
 
-        System.out.println("Same nodes after reading?     " + asMatrix.getNodes().equals(school.getNodes()));
-        System.out.println("Label of Ana after reading:   " + asMatrix.getLabel("Ana"));
-        System.out.println("Type Ana -> Math after:       " + asMatrix.getRelationshipType("Ana", "Math"));
-        System.out.println("Weight Ana -> Math (matrix):  " + fromMatrixCsv.getWeight("Ana", "Math"));
+        System.out.println("Same nodes after reading?   " + asMatrix.getNodes().containsAll(school.getNodes()));
+        System.out.println("Label of Ana:               " + asMatrix.getLabel("Ana"));
+        System.out.println("Ana -> Math:                " + asMatrix.getRelationshipType("Ana", "Math")
+                + ", weight " + asMatrix.getWeight("Ana", "Math"));
+        System.out.println("Cafeteria (no relations):   " + asMatrix.existsNode("Cafeteria"));
 
-        // Integer nodes + undirected: classrooms connected by hallways (weight = meters)
-        Graph<Integer> rooms = new GraphMatrix<>(false);
-        rooms.addRelationship(101, 102, 10);
-        rooms.addRelationship(102, 103, 15);
-        rooms.addRelationship(101, 201, 30);
-        GraphCsv.write(rooms, out.resolve("rooms.csv"), CsvFormat.EDGE_LIST);
-        Graph<Integer> roomsBack = GraphCsv.read(out.resolve("rooms.csv"), CsvFormat.EDGE_LIST,
-                Integer::parseInt, () -> new GraphList<>(false));
-        System.out.println("Rooms CSV (each hallway once): " + Files.readAllLines(out.resolve("rooms.csv")));
-        System.out.println("Rooms read back:               " + roomsBack.toString().replace("\n", " | "));
+        // A CSV written by hand, following the template, read into a LIST
+        Files.write(Paths.get("output/rooms.csv"), (GraphCsv.HEADER + "\n"
+                + "101,Classroom,102,Classroom,10,HALLWAY\n"
+                + "102,Classroom,Lab,Laboratory,15,HALLWAY\n"
+                + "\"Library\",\"Room\",,,,\n").getBytes("UTF-8"));
+        Graph<String> rooms = new GraphList<>(false);
+        GraphCsv.read("output/rooms.csv", rooms);
+        System.out.println("Rooms read:                 " + rooms.toString().replace("\n", " | "));
 
         // ====== ERRORS ======
         System.out.println("\n====== ERRORS ======");
 
         // Weight that isn't a number
-        Files.write(out.resolve("bad.csv"), "origin,destination,weight\n101,102,abc\n".getBytes("UTF-8"));
+        Files.write(Paths.get("output/bad.csv"), (GraphCsv.HEADER + "\n101,,102,,abc,\n").getBytes("UTF-8"));
         try {
-            GraphCsv.read(out.resolve("bad.csv"), CsvFormat.EDGE_LIST, Integer::parseInt, () -> new GraphList<>(true));
+            GraphCsv.read("output/bad.csv", new GraphList<>(true));
         } catch (GraphException e) {
             System.out.println(e.getMessage());
         }
@@ -168,4 +162,6 @@ public class FeaturesTest {
     private static double round(double value) {
         return Math.round(value * 1000) / 1000.0;
     }
+
+
 }
