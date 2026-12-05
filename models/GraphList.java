@@ -20,13 +20,15 @@ public class GraphList<T> implements Graph<T> {
     // ====================
 
     /*
-     Nodes will be linked between each other in [Key, Value] pairs 
-     There's a "parent" node (the first Map <T>), upon which all relationships are originated
-     The other Map<T, Double> are the destination nodes and relationship weights :) 
-     Thus, GraphList is a nested Map
+    Nodes will be linked between each other in [Key, Value] pairs 
+    There's a "parent" node (the first Map <T>), upon which all relationships are originated
+    The other Map<T, Double> are the destination nodes and relationship weights :) 
+    Thus, GraphList is a nested Map
     */
     private final Map<T, Map<T, Double>> relationshipsByNode;        
     private final boolean directed;
+    private final LabelIndex<T> labels = new LabelIndex<>();
+    private final RelationshipTypes<T> types = new RelationshipTypes<>();
 
     // ====================
     // Constructors
@@ -74,8 +76,10 @@ public class GraphList<T> implements Graph<T> {
             return;
         }
 
-        // Delete the node
+        // Delete the node (and its labels)
         relationshipsByNode.remove(node);
+        labels.remove(node);
+        types.removeNode(node);
         
         // Delete all relationships dependent on the removed node
         for (T n: relationshipsByNode.keySet()) {
@@ -157,6 +161,8 @@ public class GraphList<T> implements Graph<T> {
 
         // Delete the relationship
         relationshipsByNode.get(origin).remove(dest);
+        types.remove(origin, dest);
+        if (!directed) types.remove(dest, origin);
 
         // Undirected: Delete the relationship both ways
         if (!directed) {
@@ -171,7 +177,7 @@ public class GraphList<T> implements Graph<T> {
     @Override
     public boolean existsRelationship(T origin, T dest) {
         return existsNode(origin) &&
-               relationshipsByNode.get(origin).containsKey(dest);
+            relationshipsByNode.get(origin).containsKey(dest);
     }
 
     // ====================
@@ -191,6 +197,20 @@ public class GraphList<T> implements Graph<T> {
         }
     }
 
+    @Override
+    public void setRelationshipType(T origin, T dest, String type) {
+        requireRelationship(origin, dest);
+        if (type == null || type.trim().isEmpty()) {
+            throw RelationshipException.invalidType(origin, dest, type);
+        }
+        types.set(origin, dest, type.trim());
+
+        // Undirected: same name both ways
+        if (!directed) {
+            types.set(dest, origin, type.trim());
+        }
+    }
+
     // ====================
     // Getters
     // ====================
@@ -200,6 +220,43 @@ public class GraphList<T> implements Graph<T> {
         // If relationship doesn't exist, throw an Exception
         requireRelationship(origin, dest);
         return relationshipsByNode.get(origin).get(dest);
+    }
+
+    @Override
+    public String getRelationshipType(T origin, T dest) {
+        requireRelationship(origin, dest);
+        return types.get(origin, dest);
+    }
+
+    // ====================
+    // Labels
+    // ====================
+
+    @Override
+    public void setLabel(T node, String label) {
+        requireNode(node);
+        labels.set(node, label);
+    }
+
+    @Override
+    public void removeLabel(T node) {
+        labels.remove(node);
+    }
+
+    @Override
+    public String getLabel(T node) {
+        requireNode(node);
+        return labels.labelOf(node);
+    }
+
+    @Override
+    public Set<T> getNodesByLabel(String label) {
+        return labels.nodesWith(label);
+    }
+
+    @Override
+    public Set<String> getAllLabels() {
+        return labels.allLabels();
     }
 
     // ====================

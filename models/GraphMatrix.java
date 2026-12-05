@@ -35,6 +35,8 @@ public class GraphMatrix<T> implements Graph<T> {
     private final List<T> nodes; // position -> node
     private final Map<T, Integer> indices; // node -> position
     private Double[][] matrix; // cant be final (because of design)
+    private final LabelIndex<T> labels = new LabelIndex<>();
+    private final RelationshipTypes<T> types = new RelationshipTypes<>();
 
     // ====================
     // Constructors
@@ -113,6 +115,8 @@ public class GraphMatrix<T> implements Graph<T> {
         // 2 ~ update general variables
         nodes.remove(removed);
         indices.remove(node);
+        labels.remove(node);
+        types.removeNode(node);
 
         // 3 ~ Add the nodes after the one that was removed one position back
         for (int i = removed; i < nodes.size(); i++) {
@@ -201,6 +205,8 @@ public class GraphMatrix<T> implements Graph<T> {
 
         // null = no relationship
         matrix[o][d] = null;
+        types.remove(origin, dest);
+        if (!directed) types.remove(dest, origin);
 
         // Do the other way for undirected
         if (!directed) {
@@ -215,7 +221,7 @@ public class GraphMatrix<T> implements Graph<T> {
     @Override
     public boolean existsRelationship(T origin, T dest) {
         return existsNode(origin) && existsNode(dest) &&
-               matrix[indices.get(origin)][indices.get(dest)] != null;
+            matrix[indices.get(origin)][indices.get(dest)] != null;
     }
 
     // ====================
@@ -237,6 +243,20 @@ public class GraphMatrix<T> implements Graph<T> {
         }
     }
 
+    @Override
+    public void setRelationshipType(T origin, T dest, String type) {
+        requireRelationship(origin, dest);
+        if (type == null || type.trim().isEmpty()) {
+            throw RelationshipException.invalidType(origin, dest, type);
+        }
+        types.set(origin, dest, type.trim());
+
+        // Undirected: same name both ways
+        if (!directed) {
+            types.set(dest, origin, type.trim());
+        }
+    }
+
     // ====================
     // Getters
     // ====================
@@ -247,6 +267,43 @@ public class GraphMatrix<T> implements Graph<T> {
         return matrix[indices.get(origin)][indices.get(dest)];
     }
 
+    @Override
+    public String getRelationshipType(T origin, T dest) {
+        requireRelationship(origin, dest);
+        return types.get(origin, dest);
+    }
+
+    // ====================
+    // Labels
+    // ====================
+
+    @Override
+    public void setLabel(T node, String label) {
+        requireNode(node);
+        labels.set(node, label);
+    }
+
+    @Override
+    public void removeLabel(T node) {
+        labels.remove(node);
+    }
+
+    @Override
+    public String getLabel(T node) {
+        requireNode(node);
+        return labels.labelOf(node);
+    }
+
+    @Override
+    public Set<T> getNodesByLabel(String label) {
+        return labels.nodesWith(label);
+    }
+
+    @Override
+    public Set<String> getAllLabels() {
+        return labels.allLabels();
+    }
+    
     // ====================
     // Validations (private helpers)
     // ====================
