@@ -40,8 +40,8 @@ public class GraphListTest {
         myGraphList.setLabel("Han Sooyoung", "Incarnation");
         myGraphList.setLabel("Yoo Sangah", "Incarnation");
 
-        System.out.println("\n====== ADD LABELS & SHOW WHOLE GRAPH ======");
-        System.out.printf("%s\n", myGraphList.toString());
+        System.out.println("\n====== ADD & SHOW LABELS ======");
+        System.out.printf("%s\n", myGraphList.getAllLabels());
 
         // Centrality algorithms
         System.out.println("\n====== DEGREE CENTRALITY ======");
