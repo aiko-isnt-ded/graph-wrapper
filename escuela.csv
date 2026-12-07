@@ -1,0 +1,19 @@
+origin,origin_label,destination,destination_label,weight,type
+Viviana,Alumno,POO,Materia,5.0,CURSA
+Viviana,Alumno,Machine Learning,Materia,4.0,CURSA
+Viviana,Alumno,Diana,Alumno,1.0,AMISTAD
+Viviana,Alumno,Clasificador de Spam,Proyecto,6.0,TRABAJA_EN
+Diana,Alumno,POO,Materia,5.0,CURSA
+Diana,Alumno,Estadística,Materia,3.0,CURSA
+Diana,Alumno,Viviana,Alumno,1.0,AMISTAD
+Mateo,Alumno,Machine Learning,Materia,4.0,CURSA
+Mateo,Alumno,Estadística,Materia,3.0,CURSA
+Mateo,Alumno,Sofía,Alumno,1.0,AMISTAD
+Mateo,Alumno,Clasificador de Spam,Proyecto,6.0,TRABAJA_EN
+Sofía,Alumno,POO,Materia,5.0,CURSA
+Iván Piza,Profesor,POO,Materia,4.0,IMPARTE
+Iván Piza,Profesor,Viviana,Alumno,1.0,ASESORA
+Laura,Profesor,Machine Learning,Materia,4.0,IMPARTE
+Laura,Profesor,Estadística,Materia,3.0,IMPARTE
+Machine Learning,Materia,Estadística,Materia,1.0,REQUIERE
+Clasificador de Spam,Proyecto,Machine Learning,Materia,1.0,APLICA
