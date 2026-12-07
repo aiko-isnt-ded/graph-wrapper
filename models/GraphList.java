@@ -70,6 +70,25 @@ public class GraphList<T> implements Graph<T> {
     }
 
     @Override 
+    public void addNode(T node, String label) {
+        // Null is not a valid node
+        if (node == null) {
+            throw NodeException.nullNode();
+        }
+
+        // No duplicate nodes
+        if (existsNode(node)) {
+            return;
+        }
+
+        // Create the new node and an empty relationships Map
+        relationshipsByNode.put(node, new LinkedHashMap<>());
+
+        // Add label 
+        setLabel(node, label);
+    }
+
+    @Override 
     public void removeNode(T node) {
         // If node doesn't exist, simply return
         if (!existsNode(node)) {

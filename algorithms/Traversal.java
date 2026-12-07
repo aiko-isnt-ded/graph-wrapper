@@ -20,7 +20,6 @@ public class Traversal {
     Method available only within the class.
     Receives a map of distances & a Set of nodes that have already been processed
     Returns the closest node that hasn't been processed yet, or null if there are none left
-    Also receives previous with the bridge node, to rebuild the routes
     */
     private static <T> T closestUnchecked(Map <T, Double> distances, Set<T> checkedNodes) {
         // Variable to store the closest node 
@@ -49,6 +48,7 @@ public class Traversal {
 
         - weighting -> how to read the weights (count hops, use the weight, or 1 / weight)
         - direction -> which way to walk the relationships (OUT, IN or BOTH)
+        - previous -> bridge nodes, to rebuild the route taken
     */
         private static <T> Map <T, Double> runDijkstra(Graph <T> graph, T startNode, Weighting weighting, Direction direction, Map <T, T> previous) {
         // Create a Map to store the closest routes

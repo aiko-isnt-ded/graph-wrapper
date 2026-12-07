@@ -15,10 +15,13 @@ HOW should a relationship weight be read when an algorithm needs a DISTANCE?
 
 public enum Weighting {
 
+    // Values that correspond to the type of weight
     UNWEIGHTED(w -> 1.0),
     WEIGHTED(w -> w),
     INVERSE(w -> 1.0 / w);
 
+    // Variable that stores the formula of this option. It's final, so it never changes
+    // Since we used functional programming, we have to use a DoubleUnaryOperator    
     private final DoubleUnaryOperator toDistance;
 
     Weighting(DoubleUnaryOperator toDistance) {

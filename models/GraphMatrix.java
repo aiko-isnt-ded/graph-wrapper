@@ -87,6 +87,35 @@ public class GraphMatrix<T> implements Graph<T> {
         matrix = bigger;
     }
 
+    // Create node + add label
+    @Override
+    public void addNode(T node, String label) {
+        // null is not valid
+        if (node == null) {
+            throw NodeException.nullNode();
+        }
+
+        // No duplicates
+        if (existsNode(node)) {
+            return;
+        }
+
+        // New nodes go to the end
+        indices.put(node, nodes.size());
+        nodes.add(node);
+
+        // create bigger box and copy the old one into it (arrays cant grow :( )
+        int n = nodes.size();
+        Double[][] bigger = new Double[n][n];
+        for (int i = 0; i < n - 1; i++) {
+            System.arraycopy(matrix[i], 0, bigger[i], 0, n - 1);
+        }
+        matrix = bigger;
+
+        // Add label
+        setLabel(node, label);
+    }
+
     @Override
     public void removeNode(T node) {
         // If node doesn't exist, simply return
